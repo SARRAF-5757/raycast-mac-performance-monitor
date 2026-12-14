@@ -67,3 +67,6 @@ Everything stays on your Mac. The extension:
 - **"Mac Performance Monitor isn't running"**: open the app (press `↵` on the message).
 - **A chart drops to zero**: nothing was recorded for that stretch. Check that history recording is turned on in the app.
 - **"Could not read performance data"**: the database could not be read. Make sure the app has recorded at least once since it was installed.
+
+#### Source Repository
+[SARRAF-5757/raycast-mac-performance-monitor](https://github.com/SARRAF-5757/raycast-mac-performance-monitor)
