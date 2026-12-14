@@ -41,6 +41,16 @@ Every app row groups the app's helper processes under it the way Mac Performance
 
 Quit and Force Quit always ask for confirmation first.
 
+## Widgets
+
+Pin live system metrics to the top of Raycast's root search (widgets poll on your **Live Refresh Cadence** setting, and clicking opens the matching view):
+
+| Widget | Shows | Widget Preferences |
+| --- | --- | --- |
+| **Live Stats** | Gauges for Memory Pressure, Swap Used, CPU, CPU Temperature, GPU, and GPU Temperature. | Toggle each gauge on or off individually. |
+| **History Charts** | Line charts for Memory Pressure, CPU, CPU Temperature, GPU, GPU Temperature, Disk Read, and Disk Write. | Time Range (`5m` to `48h`, capped by high-res history) and per-chart toggles. |
+| **Top Apps** | Up to 12 running apps ranked by live usage. | Sort By metric (`Memory`, `CPU`, `GPU`, `Disk`, or `Energy`). |
+
 ## History ranges
 
 Charts can show the last 5 minutes up to the last 48 hours. The range dropdown only offers ranges that fit inside the **high-res history** length set in Mac Performance Monitor's settings (2 hours by default), so raise that setting in the app to get longer ranges here.
