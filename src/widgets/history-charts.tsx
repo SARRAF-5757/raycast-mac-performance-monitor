@@ -7,13 +7,13 @@ import { Color, getPreferenceValues, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { useRef } from "react";
 import { openCommandActions } from "../components/Actions";
-import { WidgetNotice } from "../components/UpdateNotice";
+import { widgetNotice } from "../components/Notices";
 import { readRecordingSettings, RecordingSettings } from "../data/appSettings";
+import { MonitorStatus, readMonitorStatus } from "../data/monitorStatus";
 import { getSystemHistory } from "../data/queries";
 import { rangeSeconds, rangesWithin, startingRange } from "../data/ranges";
 import { SystemHistoryPoint } from "../data/types";
-import { usePolling } from "../hooks/usePolling";
-import { cadenceToMs, MonitorStatus, readMonitorStatus } from "../hooks/useLiveStats";
+import { cadenceToMs, usePolling } from "../hooks/usePolling";
 import { formatPercent, formatTemp } from "../utils/formatting";
 
 /** What one refresh reads: the history is empty when the app is too old or not running */
@@ -64,25 +64,26 @@ export default function HistoryCharts() {
   const settings = settingsRef.current;
   const range = startingRange(prefs.range, rangesWithin(settings.rawRetentionSeconds));
 
-  // The card shows a failed refresh itself (see WidgetNotice), so no failure toast
-  const { data, error, revalidate } = usePromise(loadHistory, [rangeSeconds(range), settings.rawIntervalSeconds], {
+  // The card shows a failed refresh itself (see widgetNotice), so no failure toast
+  const loader = usePromise(loadHistory, [rangeSeconds(range), settings.rawIntervalSeconds], {
     onError: () => {},
   });
-  usePolling(revalidate, cadenceToMs(prefs.refreshCadence));
+  usePolling(loader.revalidate, cadenceToMs(prefs.refreshCadence));
 
   // Loading only until the first result (data or an error) arrives
-  if (data === undefined && error === undefined) {
+  if (loader.data === undefined && loader.error === undefined) {
     return <Widget.Charts isLoading={true} />;
   }
-  if (error !== undefined || data === undefined || data.status.table === null) {
-    let outdatedVersion: string | null = null;
-    if (data !== undefined) {
-      outdatedVersion = data.status.outdatedVersion;
-    }
-    return <WidgetNotice outdatedVersion={outdatedVersion} error={error} />;
+  let status: MonitorStatus | undefined = undefined;
+  if (loader.data !== undefined) {
+    status = loader.data.status;
+  }
+  const notice = widgetNotice(status, loader.error);
+  if (notice !== null || loader.data === undefined) {
+    return notice;
   }
 
-  const history = data.history;
+  const history = loader.data.history;
   const cardActions = openCommandActions("dashboard", "Performance Dashboard");
   if (history.length === 0) {
     return (

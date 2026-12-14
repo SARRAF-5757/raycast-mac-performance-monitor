@@ -1,7 +1,6 @@
 /**
- * Every query the extension runs against the Mac Performance Monitor database,
- * plus the in-memory steps that turn raw rows into what the views show
- * (grouping processes into apps, sorting).
+ * Every query the extension runs against the Mac Performance Monitor database.
+ * Grouping processes into apps happens in apps.ts.
  *
  * Facts about the database that shaped this file:
  * - Raw rows (`system_samples`, `process_samples`) are kept for as long as the
@@ -11,31 +10,25 @@
  *   once per `minute_bucket_seconds` (stored in the `meta` table).
  * - `disk_read` / `disk_written` per process are lifetime totals, not rates.
  * - Some columns are nullable: the app writes NULL when a reading was not taken
- *   (no fan on a fanless Mac, a sensor that was not read on that tick).
+ *   (no fan on a fanless Mac, a sensor that was not read on that tick)
  */
 
 import { executeSQL } from "@raycast/utils";
 import os from "os";
 import path from "path";
-import { listRunningProcesses } from "swift:../../swift";
-import { AppGroup, SubprocessItem, SystemHistoryPoint, SystemSnapshot } from "./types";
+import { SystemHistoryPoint, SystemSnapshot } from "./types";
 
-/** Where the native app keeps its database. executeSQL opens it read-only. */
+/** Where the native app keeps its database. executeSQL opens it read-only */
 const DATABASE_PATH = path.join(
   os.homedir(),
   "Library/Application Support/MacPerformanceMonitor/macperfmonitor.sqlite",
 );
 
-/** Rounds to one decimal place. */
-function round1(value: number): number {
-  return Math.round(value * 10) / 10;
-}
-
 // ---------------------------------------------------------------------------
 // Latest system snapshot
 // ---------------------------------------------------------------------------
 
-/** The `system_samples` columns the extension reads, names as in the database. */
+/** The `system_samples` columns the extension reads, names as in the database */
 interface RawSystemSample {
   timestamp: number;
   total_ram: number;
@@ -57,7 +50,7 @@ interface RawSystemSample {
   battery_charging: number;
 }
 
-/** Maps the app's thermal state code onto a name. NULL means it was not read. */
+/** Maps the app's thermal state code onto a name. NULL means it was not read */
 function parseThermalState(code: number | null): string {
   switch (code) {
     case 0:
@@ -73,7 +66,7 @@ function parseThermalState(code: number | null): string {
   }
 }
 
-/** Fetches the most recent system sample, or null if the table is empty. */
+/** Fetches the most recent system sample, or null if the table is empty */
 export async function getLatestSnapshot(): Promise<SystemSnapshot | null> {
   const sql = `
     SELECT timestamp, total_ram, free, wired, compressed, app_memory, cached_files, swap_used,
@@ -115,17 +108,17 @@ export async function getLatestSnapshot(): Promise<SystemSnapshot | null> {
 // System history (for the charts)
 // ---------------------------------------------------------------------------
 
-/** How many points a history query aims for. The charts downsample further to 60. */
+/** How many points a history query aims for. The charts downsample further to 60 */
 const HISTORY_TARGET_POINTS = 120;
 
 /**
  * The narrowest chart bucket. With its window closed the app writes a raw sample
  * about every 10 s whatever its interval setting says, and is sometimes a few
- * seconds late (up to 17.7 s apart over two hours measured on 2026-11-20).
+ * seconds late (up to 17.7 s apart over two hours measured on 2026-11-20)
  */
 const MIN_BUCKET_SECONDS = 20;
 
-/** One row of the history query below. The nullable columns can average to NULL. */
+/** One row of the history query below. The nullable columns can average to NULL */
 interface RawHistoryRow {
   bucket: number;
   cpu_percent: number;
@@ -140,7 +133,7 @@ interface RawHistoryRow {
 
 /**
  * A chart line needs a number for every point. A missing reading is drawn at 0,
- * so a gap in the recording shows up on the chart as a drop.
+ * so a gap in the recording shows up on the chart as a drop
  */
 function missingAsZero(value: number | null): number {
   if (value === null) {
@@ -149,7 +142,7 @@ function missingAsZero(value: number | null): number {
   return value;
 }
 
-/** A history point for a bucket that has no samples: everything is 0. */
+/** A history point for a bucket that has no samples: everything is 0 */
 function emptyPoint(timestamp: number): SystemHistoryPoint {
   return {
     timestamp: timestamp,
@@ -174,7 +167,7 @@ function emptyPoint(timestamp: number): SystemHistoryPoint {
  *
  * Buckets are never narrower than MIN_BUCKET_SECONDS or two of the app's recording
  * intervals, whichever is longer, so a bucket is only empty when the app really
- * stopped recording, not just because it was narrower than the time between two samples.
+ * stopped recording, not just because it was narrower than the time between two samples
  */
 export async function getSystemHistory(
   windowSeconds: number,
@@ -189,7 +182,7 @@ export async function getSystemHistory(
   }
   const bucketCount = Math.round(windowSeconds / bucketSeconds);
 
-  // CAST(timestamp / N AS INT) * N rounds each timestamp down to the start of its bucket.
+  // CAST(timestamp / N AS INT) * N rounds each timestamp down to the start of its bucket
   const sql = `
     SELECT
       CAST(timestamp / ${bucketSeconds} AS INT) * ${bucketSeconds} AS bucket,
@@ -212,7 +205,7 @@ export async function getSystemHistory(
     return [];
   }
 
-  // Start with an empty point for every bucket, ending at the newest bucket.
+  // Start with an empty point for every bucket, ending at the newest bucket
   const lastBucket = rows[rows.length - 1].bucket;
   const firstBucket = lastBucket - (bucketCount - 1) * bucketSeconds;
   const points: SystemHistoryPoint[] = [];
@@ -221,7 +214,7 @@ export async function getSystemHistory(
   }
 
   // Then put each recorded bucket into its slot. The query can return one partial
-  // bucket older than the window's first slot; that one is skipped.
+  // bucket older than the window's first slot; that one is skipped
   for (const r of rows) {
     const index = (r.bucket - firstBucket) / bucketSeconds;
     if (index < 0) {
@@ -375,10 +368,10 @@ export async function getProcessTable(): Promise<ProcessTable> {
 // Recorded processes with their latest sample
 // ---------------------------------------------------------------------------
 
-/** One recorded process with its most recent values. */
+/** One recorded process with its most recent values */
 export interface ActiveProcess {
   pid: number;
-  /** When the process started, in seconds since 1970. */
+  /** When the process started, in seconds since 1970 */
   startTime: number | null;
   name: string;
   executablePath: string | null;
@@ -386,17 +379,17 @@ export interface ActiveProcess {
   architecture: string;
   isTranslated: boolean;
   memoryBytes: number;
-  /** Percent of one core, so it can exceed 100. */
+  /** Percent of one core, so it can exceed 100 */
   cpuPercent: number;
   gpuPercent: number;
   energyImpact: number;
-  /** Bytes read per second over the recent window (0 when only one sample exists). */
+  /** Bytes read per second over the recent window (0 when only one sample exists) */
   diskReadRate: number;
-  /** Bytes written per second over the recent window (0 when only one sample exists). */
+  /** Bytes written per second over the recent window (0 when only one sample exists) */
   diskWriteRate: number;
 }
 
-/** One row of the query in getActiveProcesses. */
+/** One row of the query in getActiveProcesses */
 interface RawActiveProcessRow {
   pid: number;
   start_time: number | null;
@@ -426,12 +419,12 @@ interface RawActiveProcessRow {
  * by PID and start time.
  *
  * Disk rate: `disk_read` and `disk_written` are totals since the process started,
- * so the rate is (newest - oldest) / seconds between them.
+ * so the rate is (newest - oldest) / seconds between them
  */
 export async function getActiveProcesses(): Promise<ActiveProcess[]> {
   // The "window_samples" part finds, per process, the newest and oldest sample in the
   // window. The main SELECT then joins the newest row (for current values), the oldest
-  // row (for the disk rate), and the process's identity row.
+  // row (for the disk rate), and the process's identity row
   const sql = `
     WITH window_samples AS (
       SELECT process_id, MAX(timestamp) AS max_ts, MIN(timestamp) AS min_ts

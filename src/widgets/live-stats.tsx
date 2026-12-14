@@ -1,20 +1,20 @@
 /**
  * Live Stats widget: the latest reading of each stat picked in the widget's
  * preferences, as a row of gauges. Refreshes on the "Live Refresh Cadence" while
- * the card is visible. Clicking a gauge opens the matching Stats command.
+ * the card is visible. Clicking a gauge opens the matching Stats command
  */
 
 import { Color, getPreferenceValues, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { openCommandActions } from "../components/Actions";
-import { WidgetNotice } from "../components/UpdateNotice";
+import { widgetNotice } from "../components/Notices";
+import { MonitorStatus, readMonitorStatus } from "../data/monitorStatus";
 import { getLatestSnapshot } from "../data/queries";
 import { SystemSnapshot } from "../data/types";
-import { usePolling } from "../hooks/usePolling";
-import { cadenceToMs, MonitorStatus, readMonitorStatus } from "../hooks/useLiveStats";
+import { cadenceToMs, usePolling } from "../hooks/usePolling";
 import { formatBytes, formatPercent, formatTemp } from "../utils/formatting";
 
-/** What one refresh reads: the snapshot is null when the app is too old or not running. */
+/** What one refresh reads: no snapshot when the app is too old or not running */
 interface LiveStatsData {
   status: MonitorStatus;
   snapshot: SystemSnapshot | null;
@@ -29,13 +29,13 @@ async function loadLiveStats(): Promise<LiveStatsData> {
   return { status: status, snapshot: snapshot };
 }
 
-/** How full a gauge is and the text beside it. */
+/** How full a gauge is and the text beside it */
 interface GaugeReading {
   fraction: number | undefined; // undefined draws an empty gauge
   value: string;
 }
 
-/** A percentage reading (0 to 100). The app writes NULL when it did not take one. */
+/** A percentage reading (0 to 100). The app writes NULL when it did not take one */
 function percentReading(percent: number | null): GaugeReading {
   if (percent === null) {
     return { fraction: undefined, value: "No reading" };
@@ -43,7 +43,7 @@ function percentReading(percent: number | null): GaugeReading {
   return { fraction: percent / 100, value: formatPercent(percent, 0) };
 }
 
-/** A temperature, drawn on the same 0 to 100 °C scale as the charts. */
+/** A temperature, drawn on the same 0 to 100 °C scale as the charts */
 function temperatureReading(celsius: number | null): GaugeReading {
   if (celsius === null) {
     return { fraction: undefined, value: "No reading" };
@@ -51,7 +51,7 @@ function temperatureReading(celsius: number | null): GaugeReading {
   return { fraction: Math.min(1, celsius / 100), value: formatTemp(celsius) };
 }
 
-/** Memory pressure colors, on the same bands as the dashboard's warning pills. */
+/** Memory pressure colors, on the same bands as the dashboard's warning pills */
 function pressureColor(snapshot: SystemSnapshot): Color {
   if (snapshot.pressurePercent >= 67 || snapshot.pressureLevel === 4) {
     return Color.Red;
@@ -65,24 +65,36 @@ function pressureColor(snapshot: SystemSnapshot): Color {
 export default function LiveStats() {
   const prefs = getPreferenceValues<Preferences.Widgets.LiveStats>();
 
-  // The card shows a failed refresh itself (see WidgetNotice), so no failure toast.
-  const { data, error, revalidate } = usePromise(loadLiveStats, [], { onError: () => {} });
-  usePolling(revalidate, cadenceToMs(prefs.refreshCadence));
+  // The card shows a failed refresh itself (see widgetNotice), so no failure toast
+  const loader = usePromise(loadLiveStats, [], { onError: () => {} });
+  usePolling(loader.revalidate, cadenceToMs(prefs.refreshCadence));
 
   // Loading only until the first result (data or an error) arrives. The first render
-  // with isLoading false completes the widget's run.
-  if (data === undefined && error === undefined) {
+  // with isLoading false completes the widget's run
+  if (loader.data === undefined && loader.error === undefined) {
     return <Widget.Gauges isLoading={true} />;
   }
-  if (error !== undefined || data === undefined || data.snapshot === null) {
-    let outdatedVersion: string | null = null;
-    if (data !== undefined) {
-      outdatedVersion = data.status.outdatedVersion;
-    }
-    return <WidgetNotice outdatedVersion={outdatedVersion} error={error} />;
+  let status: MonitorStatus | undefined = undefined;
+  if (loader.data !== undefined) {
+    status = loader.data.status;
+  }
+  const notice = widgetNotice(status, loader.error);
+  if (notice !== null || loader.data === undefined) {
+    return notice;
   }
 
-  const s = data.snapshot;
+  const s = loader.data.snapshot;
+  if (s === null) {
+    return (
+      <Widget.Gauges isLoading={false}>
+        <Widget.EmptyState
+          title="Nothing recorded yet"
+          subtitle="Mac Performance Monitor hasn't recorded anything yet."
+        />
+      </Widget.Gauges>
+    );
+  }
+
   const pressure = percentReading(s.pressurePercent);
   const cpu = percentReading(s.cpuLoad * 100);
   const cpuTemp = temperatureReading(s.cpuDieTemp);
@@ -97,6 +109,7 @@ export default function LiveStats() {
     prefs.showGpu ||
     prefs.showGpuTemp;
 
+  //* Gauges in the same order as the preferences
   return (
     <Widget.Gauges isLoading={false} actions={openCommandActions("dashboard", "Performance Dashboard")}>
       {!anySelected && (
