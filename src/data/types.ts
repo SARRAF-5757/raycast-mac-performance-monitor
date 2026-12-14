@@ -29,6 +29,10 @@ export interface SystemSnapshot {
   cpuLoad: number;
   /** CPU die temperature in degrees Celsius. */
   cpuDieTemp: number | null;
+  /** GPU utilization percentage (0 to 100). */
+  gpuPercent: number | null;
+  /** GPU die temperature in degrees Celsius. */
+  gpuDieTemp: number | null;
   /** Thermal pressure state name (nominal, fair, serious, critical, or unknown when not read). */
   thermalState: string;
   /** Whether an internal battery is present. */

@@ -17,6 +17,7 @@ import {
   getProcessTable,
   getSystemHistory,
   groupProcesses,
+  ProcessTable,
   sortApps,
   SortMetric,
 } from "../data/queries";
@@ -34,6 +35,29 @@ export function cadenceToMs(cadence: Preferences["refreshCadence"]): number {
     case "5s":
       return 5000;
   }
+}
+
+/** Whether the database can be read, checked before every refresh. */
+export interface MonitorStatus {
+  outdatedVersion: string | null; // The installed app version when it is too old for the extension
+  table: ProcessTable | null; // The running processes, or null when the app is too old or not running
+}
+
+/**
+ * Checks the installed version first, then whether the app is running. The commands
+ * and the widgets both start every refresh with this, so they agree on what to show.
+ */
+export async function readMonitorStatus(): Promise<MonitorStatus> {
+  const installedVersion = await readInstalledVersion();
+  if (installedVersion !== null && isTooOld(installedVersion)) {
+    return { outdatedVersion: installedVersion, table: null };
+  }
+
+  const table = await getProcessTable();
+  if (!table.isMonitorRunning) {
+    return { outdatedVersion: null, table: null };
+  }
+  return { outdatedVersion: null, table: table };
 }
 
 /** Everything one refresh produces. */
@@ -55,15 +79,11 @@ async function loadStats(
   rawIntervalSeconds: number,
   sortMetric: SortMetric,
 ): Promise<LiveStats> {
-  const installedVersion = await readInstalledVersion();
-  if (installedVersion !== null && isTooOld(installedVersion)) {
-    return { outdatedVersion: installedVersion, isAppRunning: false, snapshot: null, history: [], apps: [] };
+  const status = await readMonitorStatus();
+  if (status.table === null) {
+    return { outdatedVersion: status.outdatedVersion, isAppRunning: false, snapshot: null, history: [], apps: [] };
   }
-
-  const table = await getProcessTable();
-  if (!table.isMonitorRunning) {
-    return { outdatedVersion: null, isAppRunning: false, snapshot: null, history: [], apps: [] };
-  }
+  const table = status.table;
 
   const snapshot = await getLatestSnapshot();
   const history = await getSystemHistory(windowSeconds, rawIntervalSeconds);

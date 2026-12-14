@@ -49,6 +49,8 @@ interface RawSystemSample {
   pressure_percent: number;
   cpu_load: number;
   cpu_die: number | null;
+  gpu_util: number | null;
+  gpu_die: number | null;
   thermal_state: number | null;
   battery_present: number;
   battery_charge: number;
@@ -75,7 +77,7 @@ function parseThermalState(code: number | null): string {
 export async function getLatestSnapshot(): Promise<SystemSnapshot | null> {
   const sql = `
     SELECT timestamp, total_ram, free, wired, compressed, app_memory, cached_files, swap_used,
-      pressure_level, pressure_percent, cpu_load, cpu_die, thermal_state,
+      pressure_level, pressure_percent, cpu_load, cpu_die, gpu_util, gpu_die, thermal_state,
       battery_present, battery_charge, battery_charging
     FROM system_samples
     ORDER BY timestamp DESC
@@ -100,6 +102,8 @@ export async function getLatestSnapshot(): Promise<SystemSnapshot | null> {
     pressurePercent: r.pressure_percent,
     cpuLoad: r.cpu_load,
     cpuDieTemp: r.cpu_die,
+    gpuPercent: r.gpu_util,
+    gpuDieTemp: r.gpu_die,
     thermalState: parseThermalState(r.thermal_state),
     batteryPresent: r.battery_present === 1,
     batteryCharge: r.battery_charge,
