@@ -6,11 +6,12 @@
 import { getPreferenceValues, Icon, Image, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
 import { openCommandActions } from "../components/Actions";
-import { WidgetNotice } from "../components/UpdateNotice";
-import { getActiveProcesses, groupProcesses, metricValue, sortApps, SortMetric } from "../data/queries";
-import { AppGroup } from "../data/types";
-import { usePolling } from "../hooks/usePolling";
-import { cadenceToMs, MonitorStatus, readMonitorStatus } from "../hooks/useLiveStats";
+import { widgetNotice } from "../components/Notices";
+import { groupProcesses, topApps } from "../data/apps";
+import { MonitorStatus, readMonitorStatus } from "../data/monitorStatus";
+import { getActiveProcesses } from "../data/queries";
+import { AppGroup, SortMetric } from "../data/types";
+import { cadenceToMs, usePolling } from "../hooks/usePolling";
 import { formatMetric } from "../utils/formatting";
 
 /** A widget list shows at most 12 items */
@@ -28,7 +29,7 @@ async function loadTopApps(metric: SortMetric): Promise<TopAppsData> {
     return { status: status, apps: [] };
   }
   const processes = await getActiveProcesses();
-  const apps = sortApps(groupProcesses(processes, status.table), metric);
+  const apps = topApps(groupProcesses(processes, status.table), metric, MAX_APPS);
   return { status: status, apps: apps };
 }
 
@@ -70,37 +71,30 @@ export default function TopApps() {
   const metric = prefs.sortMetric;
   const info = metricInfo(metric);
 
-  // The card shows a failed refresh itself (see WidgetNotice), so no failure toast
-  const { data, error, revalidate } = usePromise(loadTopApps, [metric], { onError: () => {} });
-  usePolling(revalidate, cadenceToMs(prefs.refreshCadence));
+  // The card shows a failed refresh itself (see widgetNotice), so no failure toast
+  const loader = usePromise(loadTopApps, [metric], { onError: () => {} });
+  usePolling(loader.revalidate, cadenceToMs(prefs.refreshCadence));
 
   // Loading only until the first result (data or an error) arrives
-  if (data === undefined && error === undefined) {
+  if (loader.data === undefined && loader.error === undefined) {
     return <Widget.List isLoading={true} />;
   }
-  if (error !== undefined || data === undefined || data.status.table === null) {
-    let outdatedVersion: string | null = null;
-    if (data !== undefined) {
-      outdatedVersion = data.status.outdatedVersion;
-    }
-    return <WidgetNotice outdatedVersion={outdatedVersion} error={error} />;
+  let status: MonitorStatus | undefined = undefined;
+  if (loader.data !== undefined) {
+    status = loader.data.status;
+  }
+  const notice = widgetNotice(status, loader.error);
+  if (notice !== null || loader.data === undefined) {
+    return notice;
   }
 
-  // The busiest apps first, skipping apps that use none of this stat right now
-  const topApps: AppGroup[] = [];
-  for (const app of data.apps) {
-    if (topApps.length === MAX_APPS || metricValue(app, metric) <= 0) {
-      break;
-    }
-    topApps.push(app);
-  }
-
+  const apps = loader.data.apps;
   const actions = openCommandActions(info.command, info.commandTitle);
 
   return (
     <Widget.List layout={Widget.List.Layout.Rows} isLoading={false} actions={actions}>
-      {topApps.length === 0 && <Widget.EmptyState title="No app activity" subtitle="No app is using this right now." />}
-      {topApps.map((app) => (
+      {apps.length === 0 && <Widget.EmptyState title="No app activity" subtitle="No app is using this right now." />}
+      {apps.map((app) => (
         <Widget.List.Item
           key={app.appName}
           id={app.appName}
