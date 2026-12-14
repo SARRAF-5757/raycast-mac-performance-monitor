@@ -822,6 +822,69 @@
       "mode": "no-view"
     }
   ],
+  "widgets": [
+    {
+      "name": "live-stats",
+      "title": "Live Stats",
+      "description": "Current memory pressure, swap, CPU, GPU and temperatures from Mac Performance Monitor",
+      "preferences": [
+        {
+          "name": "showMemoryPressure",
+          "type": "checkbox",
+          "title": "Show",
+          "label": "Memory Pressure",
+          "description": "Show the memory pressure gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showSwap",
+          "type": "checkbox",
+          "title": "",
+          "label": "Swap Used",
+          "description": "Show the swap used gauge.",
+          "default": false,
+          "required": false
+        },
+        {
+          "name": "showCpu",
+          "type": "checkbox",
+          "title": "",
+          "label": "CPU",
+          "description": "Show the CPU gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showCpuTemp",
+          "type": "checkbox",
+          "title": "",
+          "label": "CPU Temperature",
+          "description": "Show the CPU temperature gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showGpu",
+          "type": "checkbox",
+          "title": "",
+          "label": "GPU",
+          "description": "Show the GPU gauge.",
+          "default": true,
+          "required": false
+        },
+        {
+          "name": "showGpuTemp",
+          "type": "checkbox",
+          "title": "",
+          "label": "GPU Temperature",
+          "description": "Show the GPU temperature gauge.",
+          "default": false,
+          "required": false
+        }
+      ]
+    }
+  ],
   "preferences": [
     {
       "name": "defaultRange",
