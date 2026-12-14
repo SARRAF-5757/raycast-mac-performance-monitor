@@ -8,6 +8,7 @@ Check what is putting your Mac under pressure, and which app is causing it, with
 </p>
 <p align="center">
   <img src="media/mac-performance-monitor-3.png" width="48%" alt="Inspect Processes view for Raycast with the per-process actions open" />
+  <img src="media/mac-performance-monitor-4.png" width="48%" alt="Raycast launcher root with monitor widgets" />
 </p>
 
 ## Requirements
