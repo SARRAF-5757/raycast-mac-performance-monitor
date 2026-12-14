@@ -21,7 +21,7 @@ import {
   renderCardRow,
   WarningPill,
 } from "./utils/charts";
-import { formatBytes, formatPercent, formatRate, formatTemp } from "./utils/formatting";
+import { formatMetric, formatPercent, formatTemp } from "./utils/formatting";
 import { memorySlices, memorySubtitle, pressureColor } from "./utils/memory";
 
 // Card geometry: two cards of CARD_WIDTH plus a gap make one ROW_WIDTH row.
@@ -67,22 +67,6 @@ function buildWarnings(snapshot: SystemSnapshot): WarningPill[] {
   }
 
   return warnings;
-}
-
-/** Formats one app's value for a leaderboard card. */
-function formatMetric(app: AppGroup, metric: SortMetric): string {
-  switch (metric) {
-    case "memory":
-      return formatBytes(app.memoryBytes);
-    case "cpu":
-      return formatPercent(app.cpuPercent);
-    case "gpu":
-      return formatPercent(app.gpuPercent);
-    case "disk":
-      return formatRate(app.diskReadBytes + app.diskWrittenBytes);
-    case "energy":
-      return app.energyImpact.toFixed(1);
-  }
 }
 
 /** The top five apps by a metric, skipping apps whose value is zero. */

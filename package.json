@@ -999,6 +999,43 @@
           "required": false
         }
       ]
+    },
+    {
+      "name": "top-apps",
+      "title": "Top Apps",
+      "description": "The apps using the most memory, CPU, GPU, disk or energy right now, from Mac Performance Monitor",
+      "preferences": [
+        {
+          "name": "sortMetric",
+          "type": "dropdown",
+          "title": "Sort By",
+          "description": "Which stat ranks the apps",
+          "default": "memory",
+          "required": false,
+          "data": [
+            {
+              "title": "Memory",
+              "value": "memory"
+            },
+            {
+              "title": "CPU",
+              "value": "cpu"
+            },
+            {
+              "title": "GPU",
+              "value": "gpu"
+            },
+            {
+              "title": "Disk",
+              "value": "disk"
+            },
+            {
+              "title": "Energy",
+              "value": "energy"
+            }
+          ]
+        }
+      ]
     }
   ],
   "preferences": [

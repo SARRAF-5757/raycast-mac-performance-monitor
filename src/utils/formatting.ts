@@ -2,6 +2,9 @@
  * Small helpers that turn numbers into the strings the views display.
  */
 
+import { SortMetric } from "../data/queries";
+import { AppGroup } from "../data/types";
+
 /** Formats a byte count with binary units (1610612736 -> "1.5 GB"). */
 export function formatBytes(bytes: number, decimals = 1): string {
   // log(0) is -Infinity, so zero needs its own case.
@@ -28,4 +31,20 @@ export function formatPercent(value: number, decimals = 1): string {
 /** Formats a temperature ("54°C"). */
 export function formatTemp(celsius: number): string {
   return Math.round(celsius) + "°C";
+}
+
+/** Formats one app's value for a metric (leaderboard cards, Top Apps widget) */
+export function formatMetric(app: AppGroup, metric: SortMetric): string {
+  switch (metric) {
+    case "memory":
+      return formatBytes(app.memoryBytes);
+    case "cpu":
+      return formatPercent(app.cpuPercent);
+    case "gpu":
+      return formatPercent(app.gpuPercent);
+    case "disk":
+      return formatRate(app.diskReadBytes + app.diskWrittenBytes);
+    case "energy":
+      return app.energyImpact.toFixed(1);
+  }
 }
