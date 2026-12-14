@@ -1,9 +1,9 @@
 /**
- * Actions shared by the list views: opening the native app, and the action panel
- * attached to every application row.
+ * Actions shared by the views and widgets: opening the native app, opening a command
+ * from a widget, and the action panel attached to every application row.
  */
 
-import { Action, ActionPanel, Icon, Keyboard } from "@raycast/api";
+import { Action, ActionPanel, Icon, Keyboard, launchCommand, LaunchType } from "@raycast/api";
 import { AppGroup } from "../data/types";
 import { openApp } from "../utils/deepLink";
 import { forceQuitApp, quitApp } from "../utils/processControl";
@@ -18,6 +18,19 @@ export function OpenMonitorAction() {
       shortcut={Keyboard.Shortcut.Common.Open}
       onAction={openApp}
     />
+  );
+}
+
+/** A widget's click action: opens one of the extension's commands (ex. "memory") */
+export function openCommandActions(commandName: string, title: string) {
+  return (
+    <ActionPanel>
+      <Action
+        title={"Open " + title}
+        icon={Icon.AppWindowGrid2x2}
+        onAction={() => launchCommand({ name: commandName, type: LaunchType.UserInitiated })}
+      />
+    </ActionPanel>
   );
 }
 

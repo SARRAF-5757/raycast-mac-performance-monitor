@@ -4,8 +4,9 @@
  * the card is visible. Clicking a gauge opens the matching Stats command.
  */
 
-import { Action, ActionPanel, Color, getPreferenceValues, Icon, launchCommand, LaunchType, Widget } from "@raycast/api";
+import { Color, getPreferenceValues, Widget } from "@raycast/api";
 import { usePromise } from "@raycast/utils";
+import { openCommandActions } from "../components/Actions";
 import { WidgetNotice } from "../components/UpdateNotice";
 import { getLatestSnapshot } from "../data/queries";
 import { SystemSnapshot } from "../data/types";
@@ -59,19 +60,6 @@ function pressureColor(snapshot: SystemSnapshot): Color {
     return Color.Orange;
   }
   return Color.Green;
-}
-
-/** The action that opens one of the extension's commands, such as "memory". */
-function openCommandActions(commandName: string, title: string) {
-  return (
-    <ActionPanel>
-      <Action
-        title={"Open " + title}
-        icon={Icon.AppWindowGrid2x2}
-        onAction={() => launchCommand({ name: commandName, type: LaunchType.UserInitiated })}
-      />
-    </ActionPanel>
-  );
 }
 
 export default function LiveStats() {
